@@ -281,11 +281,6 @@ struct llama_hparams {
     float    dsv4_hc_eps               = 0.0f;
     std::array<uint32_t, LLAMA_MAX_LAYERS> dsv4_compress_ratios;
 
-    // dspark GIDD log-SNR conditioning; GGUF sets <arch>.log_snr_conditioning
-    bool  dspark_log_snr_conditioning = false;
-    float dspark_min_log_snr = 0.0f;
-    float dspark_max_log_snr = 0.0f;
-
     // qwen3vl deepstack
     // When parsed from GGUF, this implies the first N layers consume the first
     // N deepstack embeddings. Use deepstack_mapping_arr if you need a more
