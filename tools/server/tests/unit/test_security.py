@@ -115,6 +115,7 @@ def test_cors_options(origin: str, cors_header: str, cors_header_value: str):
     "http://[::1]",
     "http://[::1]:3000",
 ])
+@pytest.mark.offline
 def test_cors_origins_localhost_reflects(origin: str):
     global server
     server = ServerPreset.router()
@@ -135,6 +136,7 @@ def test_cors_origins_localhost_reflects(origin: str):
     "http://notlocalhost",
     "http://localhost.evil.com",
 ])
+@pytest.mark.offline
 def test_cors_origins_localhost_rejects(origin: str):
     global server
     server = ServerPreset.router()
@@ -149,6 +151,7 @@ def test_cors_origins_localhost_rejects(origin: str):
     assert "Access-Control-Allow-Origin" not in res.headers
 
 
+@pytest.mark.offline
 def test_cors_origins_defaults_to_localhost_with_tools_enabled():
     global server
     server = ServerPreset.router()

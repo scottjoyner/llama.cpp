@@ -20,6 +20,8 @@ import pytest
 
 from utils import *
 
+pytestmark = pytest.mark.offline
+
 # Path to the test MCP server fixture
 FIXTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtures")
 MCP_ECHO_SERVER = os.path.join(FIXTURES_DIR, "mcp_echo_server.py")

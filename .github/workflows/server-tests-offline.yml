@@ -1,0 +1,58 @@
+name: Server tests (offline)
+
+on:
+  push:
+    paths: [
+      '.github/workflows/server-tests-offline.yml',
+      '**/CMakeLists.txt',
+      '**/*.cmake',
+      '**/*.h',
+      '**/*.hpp',
+      '**/*.c',
+      '**/*.cpp',
+      'tools/server/**'
+    ]
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: [
+      '.github/workflows/server-tests-offline.yml',
+      '**/CMakeLists.txt',
+      '**/*.cmake',
+      '**/*.h',
+      '**/*.hpp',
+      '**/*.c',
+      '**/*.cpp',
+      'tools/server/**'
+    ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  server-tests-offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Clone
+        id: checkout
+        uses: actions/checkout@v6
+
+      - name: Build llama-server
+        id: cmake_build
+        run: |
+          cmake -B build -DGGML_NATIVE=OFF
+          cmake --build build --config Release -j $(nproc) --target llama-server
+
+      - name: Python setup
+        id: setup_python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          pip-install: -r tools/server/tests/requirements.txt
+
+      - name: Offline tests
+        id: server_integration_tests_offline
+        working-directory: tools/server/tests
+        run: timeout 15m ./tests-offline.sh

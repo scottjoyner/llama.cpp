@@ -39,6 +39,24 @@ To run slow tests (will download many models, make sure to set `LLAMA_CACHE` if 
 SLOW_TESTS=1 ./tests.sh
 ```
 
+### Run tests without network access
+
+`./tests.sh` warms the model cache with `ServerPreset.load_all()` before any test runs, so it needs network access even for tests that do not use a model. For an offline run, use:
+
+```shell
+./tests-offline.sh
+```
+
+This script sets `SERVER_TESTS_OFFLINE=1` (which skips the cache warmup) and selects tests marked `offline`. Unmarked tests are skipped with a reason when that variable is set, so no test in an offline run can trigger a model download. The full suite keeps its existing behavior: `./tests.sh` still downloads and runs everything except `slow` tests.
+
+The offline subset covers tests that only need a router server with no model, using the local MCP fixture servers under `fixtures/`: the built-in tool tests, the MCP integration tests, the router props test, and the router-only CORS tests. Tests that start a model preset (`tinyllama2`, `tinygemma3`, `bert_bge_small`, `stories15m_moe`, `jina_reranker_tiny`, `tinyllama_infill`), explicitly call `download_file()`, or use `hf-repo` model IDs need downloaded models and are not marked offline.
+
+To add a test to the offline subset, mark it with `@pytest.mark.offline` only if it starts no model and fetches no remote metadata. Pass extra pytest arguments through as usual:
+
+```shell
+./tests-offline.sh unit/test_mcp_servers.py -v -x
+```
+
 To run with stdout/stderr display in real time (verbose output, but useful for debugging):
 
 ```shell
