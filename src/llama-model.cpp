@@ -3174,9 +3174,6 @@ llama_rope_type llama_model_rope_type(const llama_model * model) {
         case LLM_ARCH_QWEN2MOE:
         case LLM_ARCH_QWEN3:
         case LLM_ARCH_QWEN3MOE:
-        // dspark's own trunk is a plain dense Qwen3-style stack (standard
-        // rotate-half/NEOX RoPE), independent of the target model's RoPE family
-        case LLM_ARCH_DSPARK:
         case LLM_ARCH_LLADA_MOE:
         case LLM_ARCH_RND1:
         case LLM_ARCH_OLMO2:
