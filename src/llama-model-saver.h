@@ -37,6 +37,10 @@ struct llama_model_saver {
 
     void add_kv_from_model();
 
+    // emit the hparams the dspark loader requires; usable both when saving a
+    // loaded dspark model and when building a synthetic dspark GGUF from scratch.
+    void add_dspark_hparams();
+
     void add_tensors_from_model();
 
     void save(const std::string & path_model);

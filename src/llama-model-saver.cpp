@@ -44,7 +44,14 @@ llama_model_saver::llama_model_saver(const struct llama_model * model) :
 }
 
 llama_model_saver::llama_model_saver(enum llm_arch arch, struct gguf_context * gguf_ctx) :
-        gguf_ctx(gguf_ctx == nullptr ? gguf_init_empty() : gguf_ctx), gguf_ctx_owned(gguf_ctx == nullptr), model(nullptr), llm_kv(arch) {}
+        gguf_ctx(gguf_ctx == nullptr ? gguf_init_empty() : gguf_ctx), gguf_ctx_owned(gguf_ctx == nullptr), model(nullptr), llm_kv(arch) {
+    if (arch == LLM_ARCH_DSPARK) {
+        // synthetic fixtures are assembled via add_kv() on a fresh context and
+        // never go through add_kv_from_model(), so seed the required drafter
+        // hparams here.
+        add_dspark_hparams();
+    }
+}
 
 llama_model_saver::~llama_model_saver() {
     if (gguf_ctx_owned) {
@@ -145,6 +152,36 @@ void llama_model_saver::add_tensor(const struct ggml_tensor * tensor) {
         return;
     }
     gguf_add_tensor(gguf_ctx, tensor);
+}
+
+void llama_model_saver::add_dspark_hparams() {
+    const llama_hparams hparams = model != nullptr ? model->hparams : llama_hparams{};
+
+    add_kv(LLM_KV_DSPARK_BLOCK_SIZE,             hparams.dspark_block_size);
+    add_kv(LLM_KV_DSPARK_MASK_TOKEN_ID,          hparams.dspark_mask_token_id);
+    {
+        // the ordered target-layer list is required even when empty, so write
+        // the empty array explicitly rather than letting add_kv skip it.
+        const std::vector<uint32_t> target_layers(
+                hparams.dspark_target_layers.begin(),
+                hparams.dspark_target_layers.begin() + hparams.n_dspark_target_layers);
+        if (target_layers.empty()) {
+            gguf_set_arr_data(gguf_ctx, llm_kv(LLM_KV_DSPARK_TARGET_LAYERS).c_str(), GGUF_TYPE_UINT32, nullptr, 0);
+        } else {
+            add_kv(LLM_KV_DSPARK_TARGET_LAYERS, target_layers);
+        }
+    }
+    add_kv(LLM_KV_DSPARK_MARKOV_RANK,            hparams.dspark_markov_rank);
+    add_kv(LLM_KV_DSPARK_CONFIDENCE_HEAD,        hparams.dspark_confidence_head);
+    add_kv(LLM_KV_DSPARK_CONFIDENCE_WITH_MARKOV, hparams.dspark_confidence_head_with_markov);
+    add_kv(LLM_KV_DSPARK_HIDDEN_CORRECTION,      hparams.dspark_hidden_correction);
+    add_kv(LLM_KV_DSPARK_MARKOV_DEPLOY_EXPOSURE, hparams.dspark_markov_deploy_exposure);
+    add_kv(LLM_KV_DSPARK_CORRECTION_SIZE,        hparams.dspark_correction_size);
+    add_kv(LLM_KV_DSPARK_LOG_SNR_CONDITIONING,   hparams.dspark_log_snr_conditioning);
+    if (hparams.dspark_log_snr_conditioning) {
+        add_kv(LLM_KV_DSPARK_MIN_LOG_SNR,        hparams.dspark_min_log_snr);
+        add_kv(LLM_KV_DSPARK_MAX_LOG_SNR,        hparams.dspark_max_log_snr);
+    }
 }
 
 void llama_model_saver::add_kv_from_model() {
@@ -345,6 +382,10 @@ void llama_model_saver::add_kv_from_model() {
     add_kv(LLM_KV_KDA_GATE_LOWER_BOUND,              hparams.kda_gate_lower_bound);
 
     add_kv(LLM_KV_WKV_HEAD_SIZE,                     hparams.wkv_head_size);
+
+    if (model->arch == LLM_ARCH_DSPARK) {
+        add_dspark_hparams();
+    }
 
     add_kv(LLM_KV_TOKENIZER_MODEL,                   vocab.get_tokenizer_model());
     add_kv(LLM_KV_TOKENIZER_PRE,                     vocab.get_tokenizer_pre());
