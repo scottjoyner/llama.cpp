@@ -1,5 +1,6 @@
 #include "models.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -10,6 +11,13 @@ void llama_model_dspark::load_arch_hparams(llama_model_loader & ml) {
     ml.get_key(LLM_KV_ATTENTION_LAYERNORM_RMS_EPS, hparams.f_norm_rms_eps);
 
     ml.get_key(LLM_KV_DSPARK_BLOCK_SIZE, hparams.dspark_block_size, true);
+    // block_size is a divisor in the correction graph (slot % block_size) and is
+    // narrowed to int32_t in llama_dspark_meta. Reject 0/oversized values here
+    // so a malformed GGUF fails to load instead of crashing with SIGFPE or
+    // exposing a negative draft width to callers later on.
+    if (hparams.dspark_block_size == 0 || hparams.dspark_block_size > INT32_MAX) {
+        throw std::runtime_error("dspark: dspark.block_size must be in [1, INT32_MAX]");
+    }
     ml.get_key(LLM_KV_DSPARK_MASK_TOKEN_ID, hparams.dspark_mask_token_id, true);
     ml.get_key(LLM_KV_DSPARK_MARKOV_RANK, hparams.dspark_markov_rank, false);
     ml.get_key(LLM_KV_DSPARK_HIDDEN_CORRECTION, hparams.dspark_hidden_correction, false);
