@@ -133,8 +133,8 @@ def write_variant(out_path: str, conditioning: bool,
     w.write_kv_data_to_file()
     w.write_tensors_to_file()
     w.close()
-    print(f"wrote {out_path} (conditioning={int(conditioning)} "
-          f"min={min_log_snr} max={max_log_snr})")
+    sys.stdout.write(f"wrote {out_path} (conditioning={int(conditioning)} "
+                     f"min={min_log_snr} max={max_log_snr})\n")
 
 
 # canonical suite consumed by tests/test-dspark-logsnr-meta.cpp: keep the

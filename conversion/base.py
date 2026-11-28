@@ -661,7 +661,7 @@ class ModelBase:
         sign_widths: list[int] = []
         sign_values: list[int] = []
         if sign_mode == "explicit":
-            signs = manifest.get("signs")
+            signs: dict[str, list[int]] = manifest.get("signs")
             if not isinstance(signs, dict) or not signs:
                 raise ValueError("explicit sign mode requires a signs table")
             for width_str, vec in sorted(signs.items(), key=lambda kv: int(kv[0])):
@@ -717,7 +717,8 @@ class ModelBase:
             role = record.get("role", "fold-before-matmul")
             if role not in ("fold-before-matmul", "inverse-after-lookup"):
                 raise ValueError(f"Unsupported Hadamard tensor role for {record['name']!r}: {role!r}")
-            filtered = self.filter_tensors((record["name"], lambda: None))
+            # the generator is never called here; only the normalized name is used
+            filtered = self.filter_tensors((record["name"], cast(Any, lambda: None)))
             if filtered is None:
                 raise ValueError(f"Hadamard tensor is filtered out: {record['name']!r}")
             mapped = self.map_tensor_name(filtered[0])

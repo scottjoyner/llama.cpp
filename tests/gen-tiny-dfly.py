@@ -112,8 +112,8 @@ def main() -> None:
     writer.write_kv_data_to_file()
     writer.write_tensors_to_file()
     writer.close()
-    print(f"wrote {out_path} (n_vocab={n_vocab}, n_layer={n_layer}, n_feat={n_feat}, "
-          f"expected n_embd_out={n_layer * n_embd})")
+    sys.stdout.write(f"wrote {out_path} (n_vocab={n_vocab}, n_layer={n_layer}, n_feat={n_feat}, "
+                     f"expected n_embd_out={n_layer * n_embd})\n")
 
 
 if __name__ == "__main__":
