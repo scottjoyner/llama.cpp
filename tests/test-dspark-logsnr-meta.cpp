@@ -1,4 +1,4 @@
-// Loader gate for the dspark GIDD log-SNR metadata contract
+// Loader gate for dspark metadata contracts in
 // (src/models/dspark.cpp load_arch_hparams):
 //
 //   * dspark.log_snr_conditioning = true makes min/max_log_snr REQUIRED
@@ -7,7 +7,10 @@
 //   * both bounds must be finite,
 //   * max_log_snr must be strictly greater than min_log_snr,
 //   * with conditioning off/absent, missing bounds stay allowed (every
-//     pre-GIDD drafter ships without the keys).
+//     pre-GIDD drafter ships without the keys),
+//   * dspark.block_size must be positive: it is a divisor in the correction
+//     graph (slot % block_size) and is exposed as int32_t to callers, so a
+//     crafted GGUF with 0 must fail at load time rather than SIGFPE later.
 //
 // Each case is a tiny random-weight GGUF variant; the two variants that are
 // expected to LOAD assert full llama_model_load_from_file success, and every
@@ -35,6 +38,9 @@ struct variant_case {
     const char * file;
     const char * desc;
     bool         expect_load;
+    // when set, rejection must mention this substring (guards for cases other
+    // than log-SNR); otherwise the log-SNR guard substrings are expected
+    const char * guard = nullptr;
 };
 
 static const variant_case EXPECTED_VARIANTS[] = {
@@ -46,6 +52,7 @@ static const variant_case EXPECTED_VARIANTS[] = {
     { "logsnr-equal.gguf",    "conditioning=1 min==max",                       false },
     { "logsnr-reversed.gguf", "conditioning=1 min>max",                        false },
     { "logsnr-cond-off.gguf", "conditioning=0 bounds omitted",                 true  },
+    { "block-size-zero.gguf", "dspark.dspark.block_size = 0",                  false, "block_size" },
 };
 
 static std::string g_log;  // accumulated llama log output for the current load
@@ -110,14 +117,15 @@ int main(int argc, char ** argv) {
                 fprintf(stderr, "FAIL %-22s (%s): expected load success, got failure\n", v.file, v.desc);
             }
         } else {
-            const bool guard_fired =
-                log.find("log_snr") != std::string::npos || log.find("log-SNR") != std::string::npos;
+            const bool guard_fired = v.guard
+                ? log.find(v.guard) != std::string::npos
+                : (log.find("log_snr") != std::string::npos || log.find("log-SNR") != std::string::npos);
             ok = model == nullptr && guard_fired;
             if (model != nullptr) {
                 fprintf(stderr, "FAIL %-22s (%s): expected load failure, model loaded\n", v.file, v.desc);
             } else if (!guard_fired) {
                 fprintf(stderr, "  load log:\n%s\n", log.c_str());
-                fprintf(stderr, "FAIL %-22s (%s): load failed but not on the log-SNR guard\n", v.file, v.desc);
+                fprintf(stderr, "FAIL %-22s (%s): load failed but not on the expected guard\n", v.file, v.desc);
             }
         }
 
@@ -127,7 +135,8 @@ int main(int argc, char ** argv) {
 
         if (ok) {
             fprintf(stderr, "OK   %-22s (%s): %s\n", v.file, v.desc,
-                    v.expect_load ? "loaded" : "rejected by the log-SNR guard");
+                    v.expect_load ? "loaded" :
+                    v.guard ? "rejected by the loader guard" : "rejected by the log-SNR guard");
         } else {
             n_failed++;
         }
@@ -140,7 +149,7 @@ int main(int argc, char ** argv) {
         return 1;
     }
 
-    fprintf(stderr, "%s : all %zu log-SNR metadata variants behaved as expected\n", __func__,
+    fprintf(stderr, "%s : all %zu dspark metadata variants behaved as expected\n", __func__,
             sizeof(EXPECTED_VARIANTS) / sizeof(EXPECTED_VARIANTS[0]));
     return 0;
 }

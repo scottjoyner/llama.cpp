@@ -51,7 +51,7 @@ N_FREQ        = 128   # LogSnrEmbed.NUM_FREQ_FEATURES (fixed in dspark.cpp)
 
 def write_variant(out_path: str, conditioning: bool,
                   min_log_snr: float | None, max_log_snr: float | None,
-                  correction: bool = False) -> None:
+                  correction: bool = False, block_size: int = BLOCK_SIZE) -> None:
     rng = np.random.default_rng(1234)
 
     def rand(*shape: int) -> np.ndarray:
@@ -70,7 +70,7 @@ def write_variant(out_path: str, conditioning: bool,
     w.add_layer_norm_rms_eps(1e-6)
     w.add_rope_freq_base(10000.0)
 
-    w.add_uint32("dspark.dspark.block_size",    BLOCK_SIZE)
+    w.add_uint32("dspark.dspark.block_size",    block_size)
     w.add_uint32("dspark.dspark.mask_token_id", MASK_TOKEN_ID)
     w.add_key_value("dspark.dspark.target_layers", TARGET_LAYERS,
                     GGUFValueType.ARRAY, sub_type=GGUFValueType.UINT32)
@@ -134,21 +134,24 @@ def write_variant(out_path: str, conditioning: bool,
     w.write_tensors_to_file()
     w.close()
     sys.stdout.write(f"wrote {out_path} (conditioning={int(conditioning)} "
-                     f"min={min_log_snr} max={max_log_snr})\n")
+                     f"min={min_log_snr} max={max_log_snr} block_size={block_size})\n")
 
 
 # canonical suite consumed by tests/test-dspark-logsnr-meta.cpp: keep the
 # file names and settings in sync with EXPECTED_VARIANTS there
 SUITE = [
-    # name                  cond   min            max
-    ("logsnr-valid.gguf",    True, -9.0,          6.0),
-    ("logsnr-omit-min.gguf", True, None,          6.0),
-    ("logsnr-omit-max.gguf", True, -9.0,          None),
-    ("logsnr-min-nan.gguf",  True, float("nan"),  6.0),
-    ("logsnr-max-inf.gguf",  True, -9.0,          float("inf")),
-    ("logsnr-equal.gguf",    True, 6.0,           6.0),
-    ("logsnr-reversed.gguf", True, 6.0,          -9.0),
-    ("logsnr-cond-off.gguf", False, None,         None),
+    # name                  cond   min            max     block_size
+    ("logsnr-valid.gguf",    True, -9.0,          6.0,    BLOCK_SIZE),
+    ("logsnr-omit-min.gguf", True, None,          6.0,    BLOCK_SIZE),
+    ("logsnr-omit-max.gguf", True, -9.0,          None,   BLOCK_SIZE),
+    ("logsnr-min-nan.gguf",  True, float("nan"),  6.0,    BLOCK_SIZE),
+    ("logsnr-max-inf.gguf",  True, -9.0,          float("inf"), BLOCK_SIZE),
+    ("logsnr-equal.gguf",    True, 6.0,           6.0,    BLOCK_SIZE),
+    ("logsnr-reversed.gguf", True, 6.0,          -9.0,   BLOCK_SIZE),
+    ("logsnr-cond-off.gguf", False, None,         None,   BLOCK_SIZE),
+    # a zero block size is a divisor in the correction graph and must be
+    # rejected at load time instead of crashing later with SIGFPE
+    ("block-size-zero.gguf", False, None,         None,   0),
 ]
 
 
@@ -164,6 +167,8 @@ def main() -> None:
     ap.add_argument("--omit-min", action="store_true", help="omit min_log_snr")
     ap.add_argument("--omit-max", action="store_true", help="omit max_log_snr")
     ap.add_argument("--hidden-correction", action="store_true")
+    ap.add_argument("--block-size", type=int, default=BLOCK_SIZE,
+                    help="dspark.dspark.block_size metadata value (accepts 0)")
     ap.add_argument("--suite", metavar="DIR",
                     help="write the full variant suite for test-dspark-logsnr-meta")
     args = ap.parse_args()
@@ -171,8 +176,8 @@ def main() -> None:
     if args.suite:
         out_dir = Path(args.suite)
         out_dir.mkdir(parents=True, exist_ok=True)
-        for name, cond, lo, hi in SUITE:
-            write_variant(str(out_dir / name), cond, lo, hi)
+        for name, cond, lo, hi, bsz in SUITE:
+            write_variant(str(out_dir / name), cond, lo, hi, block_size=bsz)
         return
 
     if not args.out:
@@ -180,7 +185,8 @@ def main() -> None:
 
     min_v = None if args.omit_min else args.min_log_snr
     max_v = None if args.omit_max else args.max_log_snr
-    write_variant(args.out, bool(args.log_snr_conditioning), min_v, max_v, args.hidden_correction)
+    write_variant(args.out, bool(args.log_snr_conditioning), min_v, max_v, args.hidden_correction,
+                  block_size=args.block_size)
 
 
 if __name__ == "__main__":
