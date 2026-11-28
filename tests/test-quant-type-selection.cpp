@@ -182,6 +182,7 @@ static bool parse_snapshot_file(const std::string & path, std::vector<snapshot_s
 struct remote_model_spec {
     const char * repo;
     const char * quant;
+    bool         skip = false; // avoid HTTP requests to repos that reject the HF API with 401
 };
 
 // Get model name from repo: strip org prefix, strip -GGUF suffix,
@@ -221,7 +222,7 @@ static const remote_model_spec model_specs[] = {
     { "ggml-org/Step-3.5-Flash-GGUF",                 "Q4_K"   },
     { "ggml-org/Qwen3-Coder-Next-GGUF",               "Q8_0"   },
     { "ggml-org/Qwen3-14B-GGUF",                      "Q8_0"   },
-    { "ggml-org/NVIDIA-Nemotron-Nano-3-30B-A3B-GGUF", "Q8_0"   },
+    { "ggml-org/NVIDIA-Nemotron-Nano-3-30B-A3B-GGUF", "Q8_0", true },
     { "ggml-org/gpt-oss-120b-GGUF",                   "mxfp4"  },
     { "ggml-org/gemma-3-4b-it-GGUF",                  "Q8_0"   },
     { "bartowski/Meta-Llama-3.1-70B-Instruct-GGUF",   "Q4_K_M" },
@@ -342,6 +343,11 @@ static int run_generate(const std::string & snapshot_dir) {
         const auto & spec = model_specs[m];
         std::string  name = model_name_from_repo(spec.repo);
 
+        if (spec.skip) {
+            fprintf(stderr, "Skipping %s (repo is not publicly accessible)\n", name.c_str());
+            continue;
+        }
+
         fprintf(stderr, "Fetching model metadata for %s from %s...\n", name.c_str(), spec.repo);
         auto result = gguf_fetch_model_meta(spec.repo, spec.quant);
         if (!result.has_value()) {
@@ -433,6 +439,12 @@ static int run_remote_tests(const std::string & snapshot_dir, const char * argv0
         const auto & spec = model_specs[m];
         std::string  name = model_name_from_repo(spec.repo);
         printf("=== %s ===\n", name.c_str());
+
+        if (spec.skip) {
+            printf("  SKIP  (repo is not publicly accessible)\n\n");
+            total_skip++;
+            continue;
+        }
 
         auto result = gguf_fetch_model_meta(spec.repo, spec.quant, "", false);
         if (!result.has_value()) {
