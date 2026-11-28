@@ -4071,7 +4071,11 @@ bool llamafile_sgemm(const struct ggml_compute_params * params, int64_t m, int64
     assert(n >= 0);
     assert(k >= 0);
     assert(lda >= k);
-    assert(ldb >= k);
+    // ldb is in blocks of Btype and k is in blocks of Atype. Comparing the raw
+    // counts assumes both types have the same block size, which is not true for
+    // PQ2_0 (128-wide) x Q8_K (256-wide) activations: ldb == k/2 there, yet B
+    // still holds every activation needed by the kernel. Compare element counts.
+    assert(ldb * ggml_blck_size((enum ggml_type) Btype) >= k * ggml_blck_size((enum ggml_type) Atype));
     assert(ldc >= m);
     assert(params->nth > 0);
     assert(params->ith < params->nth);

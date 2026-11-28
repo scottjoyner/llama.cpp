@@ -103,7 +103,10 @@ int main() {
     printf("test-pq2-row-shapes: PQ2_0 matmul over every legal row width\n");
 
     bool all_ok = true;
-    // 128 and 384 are legal PQ2_0 row widths that are NOT multiples of the Q8_K block (256).
+    // 256 is the smallest row width that takes the PQ2_0 x Q8_K llamafile sgemm path;
+    // its block count (ldb) is half the weight block count (k), which used to trip a
+    // false `ldb >= k` assertion in llamafile_sgemm(). 128 and 384 cover the Q8_0
+    // fallback and an odd Q8_K block count respectively.
     for (int64_t K : { (int64_t) 128, (int64_t) 256, (int64_t) 384, (int64_t) 512, (int64_t) 640 }) {
         for (int64_t N : { (int64_t) 1, (int64_t) 4, (int64_t) 16 }) {
             all_ok &= run_shape(K, 4, N);
