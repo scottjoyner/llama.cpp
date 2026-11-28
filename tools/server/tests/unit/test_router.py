@@ -10,6 +10,7 @@ def create_server():
     server = ServerPreset.router()
 
 
+@pytest.mark.offline
 def test_router_props():
     global server
     server.models_max = 2

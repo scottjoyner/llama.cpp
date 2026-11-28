@@ -5,6 +5,8 @@ import subprocess
 import pytest
 from utils import *
 
+pytestmark = pytest.mark.offline
+
 server: ServerProcess
 
 # project root, used as the search directory for grep_search/file_glob_search
