@@ -66,3 +66,28 @@ def test_valid_tensor_data_is_readable(tmp_path):
     assert len(reader.tensors) == 1
     assert reader.tensors[0].tensor_type == GGMLQuantizationType.F32
     np.testing.assert_array_equal(reader.tensors[0].data, [1.0, 2.0])
+
+
+def test_truncated_header_is_rejected(tmp_path):
+    # A truncated header must fail with a clear error instead of a clamped read.
+    p = tmp_path / 'truncated.gguf'
+    p.write_bytes(b'GGUF' + struct.pack('<I', 3))
+    with pytest.raises(ValueError, match='exceeds file size'):
+        GGUFReader(p)
+
+
+def test_quantized_row_size_not_block_aligned(tmp_path):
+    # A Q4_0 row of 33 elements cannot be valid; the reader must reject it.
+    from gguf.constants import GGMLQuantizationType
+
+    p = tmp_path / 'bad_q4.gguf'
+    buf = b'GGUF' + struct.pack('<IQQ', 3, 1, 0)
+    name = b'bad_q4'
+    buf += struct.pack('<Q', len(name)) + name
+    buf += struct.pack('<I', 1) + struct.pack('<Q', 33)
+    buf += struct.pack('<I', GGMLQuantizationType.Q4_0)
+    buf += struct.pack('<Q', 0)
+    buf += b'\x00' * 64
+    p.write_bytes(buf)
+    with pytest.raises(ValueError, match='block size'):
+        GGUFReader(p)
