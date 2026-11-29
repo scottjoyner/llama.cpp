@@ -99,7 +99,15 @@ while IFS=$'\t' read -r CREATED ID CACHE_KEY; do
         echo "Would delete cache: $ID ($CACHE_KEY)"
     else
         echo "Deleting cache: $ID ($CACHE_KEY)"
-        gh cache delete --repo "$GITHUB_REPOSITORY" "$ID"
+        # Cache eviction is best-effort. The GITHUB_TOKEN used here only has
+        # `actions: write` when the repository grants it on trusted push
+        # events (and never on pull requests from forks), so `gh cache delete`
+        # can fail with "HTTP 403: Resource not accessible by integration".
+        # This step runs last, after all builds/tests have already passed, so
+        # a failed delete must not fail the whole job. Keep it non-fatal.
+        if ! gh cache delete --repo "$GITHUB_REPOSITORY" "$ID"; then
+            echo "::warning::Failed to delete cache $ID ($CACHE_KEY); cache cleanup is best-effort, continuing"
+        fi
     fi
     DELETED=$((DELETED + 1))
 done <<< "$CACHES"
