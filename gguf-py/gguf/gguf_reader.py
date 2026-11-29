@@ -209,6 +209,9 @@ class GGUFReader:
         count = int(count)
         itemsize = int(np.empty([], dtype = dtype).itemsize)
         end_offs = offset + itemsize * count
+        # A short file would make numpy clamp the memmap slice instead of failing.
+        if end_offs > self.data.nbytes:
+            raise ValueError(f'Read of {count} x {itemsize} bytes at offset {offset} exceeds file size {self.data.nbytes}')
         arr = self.data[offset:end_offs].view(dtype=dtype)[:count]
         return arr.view(arr.dtype.newbyteorder(self.byte_order if override_order is None else override_order))
 
