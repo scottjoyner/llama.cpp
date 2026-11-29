@@ -26,7 +26,6 @@ from typing import (
     Set,
 )
 from re import RegexFlag
-import wget
 
 
 DEFAULT_HTTP_TIMEOUT = 60
@@ -707,6 +706,8 @@ def download_file(url: str, output_file_path: str | None = None) -> str:
     output_file = f'./tmp/{file_name}' if output_file_path is None else output_file_path
     if not os.path.exists(output_file):
         print(f"Downloading {url} to {output_file}")
+        import wget  # lazy: offline runs never download a model
+
         wget.download(url, out=output_file)
         print(f"Done downloading to {output_file}")
     else:
