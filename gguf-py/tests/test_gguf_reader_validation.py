@@ -91,3 +91,25 @@ def test_quantized_row_size_not_block_aligned(tmp_path):
     p.write_bytes(buf)
     with pytest.raises(ValueError, match='block size'):
         GGUFReader(p)
+
+
+def test_valid_quantized_tensor_is_readable(tmp_path):
+    # The new bounds check must not reject a well-formed quantized tensor.
+    from gguf.constants import GGML_QUANT_SIZES, GGMLQuantizationType
+    from gguf.gguf_writer import GGUFWriter
+
+    block_size, type_size = GGML_QUANT_SIZES[GGMLQuantizationType.Q4_0]
+    p = tmp_path / 'valid_q4.gguf'
+    writer = GGUFWriter(p, 'test')
+    writer.add_tensor('q4', np.zeros((type_size,), dtype=np.uint8), raw_dtype=GGMLQuantizationType.Q4_0)
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+
+    reader = GGUFReader(p)
+    assert len(reader.tensors) == 1
+    tensor = reader.tensors[0]
+    assert tensor.tensor_type == GGMLQuantizationType.Q4_0
+    assert tensor.n_elements == block_size
+    assert tensor.data.shape == (type_size,)
