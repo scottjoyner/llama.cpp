@@ -62,7 +62,11 @@ to_epoch() {
   echo "$out"
 }
 
-CACHES=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "ccache-$KEY" --json id,key,createdAt --jq '.[] | [.createdAt, .id, .key] | @tsv' | LC_ALL=C sort)
+# Listing can also fail with 403 on restricted tokens. Cleanup is best-effort.
+if ! CACHES=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "ccache-$KEY" --json id,key,createdAt --jq '.[] | [.createdAt, .id, .key] | @tsv' | LC_ALL=C sort); then
+    echo "::warning::Failed to list caches; cache cleanup is best-effort, continuing"
+    exit 0
+fi
 if [[ -z "$CACHES" ]]; then
     echo "No caches found with key prefix: $KEY"
     exit 0
