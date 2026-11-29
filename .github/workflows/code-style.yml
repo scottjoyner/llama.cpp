@@ -49,3 +49,10 @@ jobs:
               print('\n'.join(f"  - {e}" for e in errors)); sys.exit(1)
           print(f"OK: {len(pairs)} mappings validated.")
           EOF
+
+  windows-toolchain-flags:
+    runs-on: [self-hosted, fast]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check Windows LLVM toolchains for MSVC compatibility flag
+        run: cmake -P tests/test-windows-toolchain-flags.cmake
