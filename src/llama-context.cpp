@@ -422,7 +422,9 @@ llama_context::llama_context(
         for (const auto & dev : model.devices) {
             ggml_backend_t backend = ggml_backend_dev_init(dev.dev, nullptr);
             if (backend == nullptr) {
-                throw std::runtime_error(format("failed to initialize %s backend", ggml_backend_dev_name(dev.dev)));
+                LLAMA_LOG_ERROR("%s: failed to initialize %s backend - falling back to CPU\n",
+                    __func__, ggml_backend_dev_name(dev.dev));
+                continue;
             }
             backends.emplace_back(backend);
         }
