@@ -35,3 +35,34 @@ def test_dims_product_no_uint64_wraparound(tmp_path):
     _write_gguf(p, len(dims), dims)
     with pytest.raises(ValueError):
         GGUFReader(p)
+
+
+def test_tensor_data_offset_past_eof(tmp_path):
+    # A bogus tensor offset must be rejected explicitly instead of yielding a
+    # truncated (or empty) memmap view of the tensor.
+    p = tmp_path / 'evil_offset.gguf'
+    _write_gguf(p, 1, [1])
+    data = bytearray(p.read_bytes())
+    struct.pack_into('<Q', data, data.index(b'bad_tensor') + len(b'bad_tensor') + 4 + 8 + 4, 1 << 40)
+    p.write_bytes(data)
+    with pytest.raises(ValueError, match='exceeds file size'):
+        GGUFReader(p)
+
+
+def test_valid_tensor_data_is_readable(tmp_path):
+    # The range check must not reject well-formed GGUF files.
+    from gguf.gguf_writer import GGUFWriter
+    from gguf.constants import GGMLQuantizationType
+
+    p = tmp_path / 'valid.gguf'
+    writer = GGUFWriter(p, 'test')
+    writer.add_tensor('weights', np.array([1.0, 2.0], dtype=np.float32))
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+
+    reader = GGUFReader(p)
+    assert len(reader.tensors) == 1
+    assert reader.tensors[0].tensor_type == GGMLQuantizationType.F32
+    np.testing.assert_array_equal(reader.tensors[0].data, [1.0, 2.0])

@@ -351,6 +351,15 @@ class GGUFReader:
             block_size, type_size = GGML_QUANT_SIZES[ggml_type]
             n_bytes = n_elems * type_size // block_size
             data_offs = int(start_offs + offset_tensor[0])
+            # A crafted tensor offset can point past the end of the file. numpy
+            # silently clamps out-of-bounds memmap slices, so without this check
+            # the tensor would be exposed as a truncated/empty array (or fail
+            # later with an opaque reshape error).
+            if data_offs + n_bytes > self.data.nbytes:
+                raise ValueError(
+                    f'Tensor {tensor_name} data range [{data_offs}, {data_offs + n_bytes}) '
+                    f'exceeds file size {self.data.nbytes}'
+                )
             item_type: npt.DTypeLike
             if ggml_type == GGMLQuantizationType.F16:
                 item_count = n_elems
