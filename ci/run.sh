@@ -202,13 +202,22 @@ function gg_wget {
 
     local cwd=`pwd`
 
-    mkdir -p $out
-    cd $out
+    mkdir -p "$out" || return $?
+    cd "$out" || return $?
 
     # should not re-download if file is the same
-    wget -nv -c -N $url
+    wget -nv -c -N "$url"
+    local rc=$?
 
-    cd $cwd
+    cd "$cwd"
+
+    # the trailing `cd` used to mask a failed download, letting the runner
+    # continue with a missing/partial model file and fail much later
+    if [ $rc -ne 0 ]; then
+        gg_printf 'gg_wget: failed to download "%s" into "%s" (wget exit %d)\n' "$url" "$out" "$rc"
+    fi
+
+    return $rc
 }
 
 function gg_printf {
